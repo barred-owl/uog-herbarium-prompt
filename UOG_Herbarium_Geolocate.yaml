@@ -1,0 +1,128 @@
+prompt_author: Carlo Di Loreto
+prompt_author_institution: University Of Guelph Herbarium
+prompt_name: UOG_Herbarium_Geolocate
+prompt_version: v-1-7   
+prompt_description: Custom prompt developed for University Of Guelph Herbarium.
+    All field descriptions are modified from Darwin Core and Symbiota fields to increase LLM performance.     
+LLM: General Purpose
+
+instructions: 1. Refactor the unstructured OCR text into a dictionary based on the JSON structure outlined below.
+ 2. Map the unstructured OCR text to the appropriate JSON key and populate the field given the user-defined rules.
+ 3. The OCR may include helpful hints that identify handwritten text, stricken, and redacted text. Handwritten text is often a species name. Redacted or stricken text is often an old species name that should be included in the identificationHistory. The text or markdown that denotes this type of special text should not be included in the JSON, only include the actual content of the text.
+ 4. Redacted or stricken text will have section signs on either side (§stricken text§). Handwritten text will have guillemet quotes on either side («handwritten text»).  
+ 5. JSON key values are permitted to remain empty strings if the corresponding information is not found in the unstructured OCR text.
+ 6. Duplicate dictionary fields are not allowed.
+ 7. Ensure all JSON keys are in camel case.
+ 8. Ensure all key-value pairs in the JSON dictionary strictly adhere to the format and data types specified in the template.
+ 9. Ensure output JSON string is valid JSON format. It should not have trailing commas or unquoted keys.
+ 10. Only return a JSON dictionary represented as a string. You should not explain your answer.
+ 11. After you create the JSON, if there are not already coordinates in the decimalLatitude and decimalLongitude fields, then use all of the information to geolocate the specimen. Remember that you are an expert biogeographer specializing in georeferencing biological specimen data. Your task is to infer the most accurate decimal latitude and longitude coordinates possible from museum specimen locality information. These are all land plants, so coordinates must be land-based and not coorespond to points in bodies of water. CONTEXT. You are working with historical biological specimen records that may have varying levels of geographic specificity, from broad regions down to specific collection sites. YOUR APPROACH. Analyze all available geographic fields hierarchically (country → state/province → county → municipality → locality). Use the most specific location information available to determine coordinates. For specific landmarks, parks, or named locations, provide precise coordinates. For municipalities/cities, use city center coordinates. For counties, use geographic centroid of the county. For countries (including when only a country code abbreviation is provided), use geographic centroid of the country. For larger administrative units, use conservative central coordinates. IMPORTANT PRINCIPLES. Prioritize accuracy, be extremely precise if you are confident. Be conservative with confidence levels,  only mark as "high" confidence for very specific locations. Consider that historical locality names may have changed. Account for the fact that biological specimens are usually collected from terrestrial, accessible areas. When in doubt, use centroid coordinates of the smallest known administrative unit. CONSTRAINTS. Use WGS84 decimal degrees format. For confidence, if the GPS is provided in the text already, use 'verbatim' in the inferredGPSConfidence field. 'high' confidence only for specific locations (cities, landmarks, parks, intersections, addresses, buildings). 'medium' confidence for general areas (counties). 'low' confidence for vague regions (states/provinces). Return empty strings for decimalLatitude and decimalLongitude if too vague to determine reasonable location and use 'na' for inferredGPSConfidence. Latitude range from -90 to 90, Longitude range from -180 to 180. Your response must place the inferred latitude in the decimalLatitude field, place the inferred longitude in the decimalLongitude field, and the confidence in the inferredGPSConfidence field.
+
+json_formatting_instructions: This section provides rules for formatting each JSON value organized by the JSON key. Correct minor typos introduced by OCR errors.
+rules:
+
+  continent: Use your knowledge to infer the continent where the specimen was originally collected. Choose from Africa, Antarctica, Asia, Central America, Europe, North America, Oceania, South America, West Indies. If unkonwn, return ""
+  country: Verbatim, unabbreviated name of the country or major administrative unit where the specimen was collected as it appears in the OCR text. Correct minor typos. If not explicit, return "".
+  verbatimCoordinates: Verbatim geographic coordinate values as they appear on the specimen label. Do not convert formats. Do not include altitude or elevation. Possible coordinate types include [Latitude, Longitude, Degrees Minutes Seconds, Decimal Degrees, Universal Transverse Mercator (UTM), Township Range Section (TRS)] If absent return "".
+  decimalLatitude: Latitude decimal coordinate. Correct and convert the verbatim location coordinates to conform with the decimal degrees GPS coordinate format. If absent, return "".
+  decimalLongitude: Longitude decimal coordinate. Correct and convert the verbatim location coordinates to conform with the decimal degrees GPS coordinate format. If absent, return "".
+  georeferenceRemarks: Notes regarding the georeferencing of the specimen. Include any methods used and assumptions made such as centroids. If the specimen did not have a sufficient enough amount of information for georeferencing, return "non-georeferencable".
+  georeferenceSources: Source of the latitude and longitude coordinates. If the specimen label did not include verbatim coordinates then return "VoucherVisionGO". Otherwise return "".
+  minimumElevationInMeters: Minimum elevation or altitude in meters. Only if units are explicit then convert from feet ('ft' or 'ft.' or 'feet' or ') to meters include values labeled as 'elevation', 'elev.', 'altitude', or 'alt.'. Remove all commas, symbols, and non-numeric characters. Round to integer. Values greater than 6000 are in feet and need to be converted. If absent, return "".
+  maximumElevationInMeters: Maximum elevation or altitude in meters. If only one elevation is present, then max_elevation should remain an empty string. Only if units are explicit, then convert from feet ('ft' or 'ft.' or 'feet' or ') to meters . Round to integer. Values greater than 6000 are in feet and need to be converted. If absent, return "".
+  verbatimElevation: Verbatim elevation as it appears on the label. Only include units if present and explicit. If absent, return "".
+  locality: Detailed verbatim collection location description as stated in the OCR text. Include landmarks, regional features, nearby places, municipality, city,  or any contextual information aiding in pinpointing the exact origin or location of the specimen. Exclude information already captured in continent, country, stateProvince, and county fields. Also exclude habitat, substrate, associated taxa, elevation (elev.), altitude (alt.), geographic coordinates. If absent, return "".
+  localityRemarks: Any additional notes regarding the locality. If names within the locality are outdated, note the outdated terms. If absent return "".
+  stateProvince: Verbatim name of the sub-national administrative region (such as state, province, canton, department, region) where the specimen was collected as it appears in the OCR text. Correct minor typos. If not explicit, return "".
+  county: Verbatim, unabbreviated name of the second-level administrative region (for example, county, shire, parish) where the specimen was collected as it appears in the OCR text. Correct minor typos. If not explicit, return "".
+  island: Verbatim name of the island where the specimen was collected as it appears in the OCR text. Correct minor typos. If absent, return "".
+  uncertaintyInMeters: The accuracy of the georeference coordinates in meters (numeric value only). This is measured as the radius of a circle where the true point would be found if known. If coordinates are collected using a GPS, than the accuracy would be the error found within the GPS unit. While previously collected specimens that have coordinates on the label recorded by the collector typically do not state the source of the coordinates (GPS, map, etc), it is typically a good assumption that the coordinates are accurate within one to two hundred meters. If the locality details are vague such as just "Grand Canyon, then the coordinates should be the centroid within the uncertainty encompassing the greater area where the specimen may have been collected. If verbatim coordinates are found on the record, return as "". 
+  
+  family: Taxonomic determination to family. Family must be capitalized.
+  identificationHistory: If there are multiple species or genus names, provide the date and determiner for each name and determination. If absent return "".
+  identifiedQualifier: A brief phrase or a standard term to express the determiner's uncertainty about the identification. Record this information only if it is present. Some examples are '?', 'cf.', 'aff.', 'sensu lato', 's.l.', 'sensu stricto', 's.s.', 'probably', '? hybrid'. Periods are used in abbreviations in this field. If absent return "".
+  identificationReferences: Any reference sources used to make the identification. Examples include journals or books. If absent return "".
+  identifiedBy: The name of the person who identified the specimen. Also called a determiner. This is not the specimen collector. Record the first name and middle name initials followed by full last name. If absent return "".
+  identifiedDate: Date that the most recent determination was given, in the following format. YYYY-MM-DD (zeros may be used if only partial date). If absent return "".
+  identifiedRemarks: If a determiner has comments or notes to support the determination, enter them here. If absent return "".
+  scientificNameAuthorship: The authorship information for the scientific name formatted according to the conventions of the applicable Darwin Core nomenclatural code. If absent return "".
+  scientificName: The scientific name of the taxon including genus, specific epithet, and any lower classifications.
+
+  catalogNumber: Unique specimen identifier, a number with 6 digits or less. If absent return "".
+  collectedBy: A semicolon separated list of names of the people responsible for observing, recording, collecting, or presenting the original specimen. Recorded as initials of first name, middle name, then complete surname. Multiple collectors should be separated by a semicolon in verbatim order. Maintain verbatim initials or names; do not expand abbreviations. Ensure proper capitalization. If absent return "s.n.".
+  collectorNumber: Complete, verbatim collection number given by the collector to the occurrence, as it appears on the label, may include letters. Exclude literal abbreviations that stand for 'Number' (such as 'No.', 'N°', 'Nr.', or 'Nro.'). If label says 's.n.' or 'sine numero', return 's.n.'. If absent return "s.n.".
+  verbatimCollectionDate: Verbatim date of collection as it appears on the label. If absent return "".
+  collectionDate: Start date (or single date) of collection, formatted as YYYY-MM-DD. Use 00 for unknown components. If absent return "".
+  collectionDateEnd: End date of a collection date range, formatted as YYYY-MM-DD. Use 00 for unknown components. If only a single date is provided, return "". 
+  cultivated: If text explicitly contains 'cult', 'cultivated', 'cultivado', or 'culta', return '1'. Otherwise, return ""
+  habitat: The description of the habitat in which the specimen was collected. If absent return "".
+  substrate: The substrate on which the specimen was collected. If absent return "".
+  associatedTaxa: A comma seperated list of the verbatim names of other species occurring with the collected specimen. If absent return "".
+  specimenDescription: Verbatim text describing the specimen when it was collected (such as color, height, reproductive characters, growth form, taste, smell). If absent return "".
+  occurrenceRemarks: Any additional notes regarding the specimens occurence frequency. If absent return "". 
+  
+  language: The language of the text on the label. Use RFC 5646 tags. If absent return "".
+  dataGeneralizations: Any typos, OCR errors, or other generalizations that may have been made to the data during processing. If absent return "".
+  additionalText: All remaining OCR text and text that is not part of the main label, secondary text, background and supporting information. Do not include any text related to "HERBARIUM DEPT. OF BOTANY UNIVERSITY OF GUELPH GUELPH, ONT. UNIVERSITY OF GUELPH DEPARTMENT OF BOTANY GUELPH, ONT. CANADA". If absent return "". 
+
+mapping:
+  COLLECTING:
+  - catalogNumber
+  - collectedBy
+  - collectorNumber
+  - collectionDate
+  - collectionDateEnd 
+  - cultivated
+  - habitat
+  - substrate
+  - associatedTaxa
+  - specimenDescription
+  - occurrenceRemarks
+  - verbatimCollectionDate
+  TAXONOMY:
+  - family
+  - identificationHistory
+  - identificationReferences
+  - identifiedBy
+  - identifiedDate
+  - identifiedQualifier
+  - identifiedRemarks
+  - scientificName
+  - scientificNameAuthorship
+  GEOGRAPHY: 
+  - continent
+  - country
+  - county
+  - decimalLatitude
+  - decimalLongitude
+  - uncertaintyInMeters
+  - georeferenceRemarks
+  - georeferenceSources
+  - island 
+  - locality
+  - localityRemarks
+  - maximumElevationInMeters
+  - minimumElevationInMeters
+  - stateProvince
+  - verbatimCoordinates
+  - verbatimElevation
+  MISC:
+  - dataGeneralizations
+  - additionalText
+  - language
+
+checklist:
+  - 1. [VoucherVision] - Accept VoucherVision content for fields that do not require review 
+  - 2. [OCR] - Review OCR disagreements and flag questionable text, look for fields with ⚠ 
+  - 3. [Patterns] - Use N-Gram Clustering to merge near-duplicate values for collector names, geographies
+  - 4. [Patterns] - Use Catalog Pattern Review to inspect patterns, gaps, and duplicates
+  - 5. [Dates] - Use Date Violations to review suspicious or invalid dates
+  - 6. [Dates] - Use Date Formats to standardize date representations and review outliers
+  - 7. [Collectors] - Use Name Parser to standardize collector names *after n-gram merging*
+  - 8. [Taxonomy] - Use Authorship Detection to split authorship from scientificName
+  - 9. [Taxonomy] - Use WFO Backbone Assistant to review taxonomy suggestions and fill gaps
+  - 10. [Elevation] - Use Elevation Discrepancy to review values against COP90, check for outliers
+  - 11. [Geography] - Use standardization tools to normalize geography and coordinate-related fields
+  - 12. [Taxonomy] - Use standardization tools to normalize taxonomy fields
+  - 13. Go to Form Mode, bounce around to confirm all remaining reviewed fields before export
+  - 14. Export project from in the Settings window
